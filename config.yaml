@@ -1,0 +1,48 @@
+# Hexa Core Defense - balance config
+# Edit any value below and re-run `dotnet run` to apply.
+# Lines starting with '#' are comments. Inline '# ...' is also stripped.
+
+# ---- Resources ----
+starting_gold: 250
+core_hp: 100
+
+# ---- Friendly: Archer ----
+# Synergy caps out: each of the first 4 adjacent archers grants the full bonus;
+# the 5th and 6th grant the reduced bonus (0 = synergy stops growing past 4).
+# range is in hex distance.
+archer_cost: 20
+archer_hp: 55
+archer_damage: 3
+archer_range: 3
+archer_synergy_damage_bonus: 0.50           # +50% per adjacent archer (first 2)
+archer_synergy_damage_bonus_reduced: 0.00   # per adjacent archer (5th and beyond)
+
+# ---- Friendly: Shield ----
+shield_cost: 15
+shield_hp: 130
+shield_damage: 1
+shield_range: 1
+shield_synergy_hp_bonus: 0.06               # +6% max HP per adjacent shield (first 2)
+shield_synergy_hp_bonus_reduced: 0.00       # per adjacent shield (3rd and beyond)
+
+# ---- Friendly: Mage (expensive, very high damage, slow attack) ----
+mage_cost: 30
+mage_hp: 25
+mage_damage: 6
+mage_range: 5
+mage_attack_interval: 150                   # frames (2.5s at 60 FPS)
+
+# ---- Enemy: Grunt ----
+grunt_hp: 41
+grunt_damage: 5
+grunt_reward: 7
+
+# ---- Enemy: Runner ----
+runner_hp: 25
+runner_damage: 4
+runner_reward: 10
+
+# ---- Enemy: Boss (wave 10 only, spawns last) ----
+boss_hp: 590
+boss_damage: 8
+boss_reward: 58

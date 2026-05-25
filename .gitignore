@@ -1,0 +1,10 @@
+# .NET build output
+bin/
+obj/
+
+# IDE / editor metadata
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo

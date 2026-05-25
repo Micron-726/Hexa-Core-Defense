@@ -21,10 +21,7 @@ under "Changes from the Proposal".
 
 A short gameplay video is here:
 
-`<YOUTUBE_LINK_HERE>`
-
-(Replace this placeholder with the actual YouTube URL once the video
-is uploaded.)
+https://youtu.be/Pu2v1fwgDCI
 
 ## Getting Started
 

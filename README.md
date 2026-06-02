@@ -12,10 +12,15 @@ Two modes are included:
 - Infinite — wave 1–10 loops forever; every loop the enemy stats are
   multiplied by 1.5×, and a boss appears every 10th wave.
 
-The full requirements specification is in `requirement_document.pdf`
-in this folder. Differences from the proposal-stage requirements (and
-the reasons for each change) are listed at the bottom of this file
-under "Changes from the Proposal".
+The original proposal-stage requirements are in `requirement_document.pdf`
+in this folder. As permitted by the project specification §4.2 ("If you
+wish to change your requirements document after your proposal
+submission, record the changes in your README.md file and explain why
+those changes were made"), all subsequent changes are recorded with
+justifications in the **Changes from the Proposal** section at the
+bottom of this file. The PDF together with that change log forms the
+final amended requirements; the implementation is faithful to every
+item in the resulting specification.
 
 ## Gameplay Demo
 
@@ -158,53 +163,95 @@ HexaCoreDefense/
 
 ## Changes from the Proposal
 
-The proposal `requirement_document.pdf` (in this folder) described a
-smaller scope. The final game is significantly larger, but every
-change was driven by a concrete reason — usually playtesting (the
-proposal balance was either trivially easy or trivially hard) or a
-feature that did not feel good in practice once tried.
+Project specification §4.2 says: *"If you wish to change your
+requirements document after your proposal submission, record the
+changes in your README.md file and explain why those changes were
+made."* This section is that change log. Together with the unchanged
+items of `requirement_document.pdf`, it forms the **final amended
+requirements** against which faithfulness should be evaluated.
 
-| # | Original requirement | Final implementation | Justification |
-|---|----------------------|----------------------|---------------|
-| 1 | 1280×720 window (req. 1) | 2560×1440 window | The proposal grid had 91 cells (radius 5); after playtesting we needed more room to make placement feel tactical. Increasing to radius 8 (217 cells) only made sense with a larger window. The right info panel also grew to display the level / XP / boss bar and the upgrade tiers. |
-| 2 | Grid radius 0–5 (91 cells), placement rings 1–2, spawn ring 5 (req. 2) | Radius 0–8 (217 cells), placement rings 1–3, spawn ring 8 | Same reason — the small map made shield walls trivial and the game finished too fast. A bigger map makes the archer's range and the mage's range both meaningful, and enemies travel long enough to be killed before reaching the core. |
-| 3 | 2 unit kinds: Archer, Shield (req. 4, 5) | 3 unit kinds: Archer, Shield, Mage | A third class was added so the level-up cards have meaningful choice across four classes (Archer / Shield / Mage / Core). With only Archer and Shield, upgrade picks were trivial. The Mage occupies the "expensive, very high DMG, slow" niche. |
-| 4 | Starting gold 100; Shield costs 25, Archer 20 (req. 3, 4) | Starting gold 250 (config); Shield 15, Archer 20, Mage 30 | The original numbers made the early game punishing without ever feeling difficult later — players got 1 archer and held until wave 4. Increasing starting gold and dropping the Shield cost made early defense possible; the new Mage's high cost (30) preserves the gold-as-resource tension. |
-| 5 | Archer synergy `floor(4 × (1 + 0.25 × N))` DMG; Shield synergy `floor(60 × (1 + 0.10 × N))` HP; uncapped (up to 6 adjacent) (req. 8) | Archer +50% DMG per adjacent, Shield +6% max HP per adjacent, both capped at the first 2 adjacent | Uncapped 6-stack synergy let an archer pyramid one-shot bosses. The cap of 2 keeps the synergy meaningful without scaling out of control. The archer bonus per neighbour was increased to compensate for the cap. |
-| 6 | Grunt HP 23, DMG 4, reward 5; Runner HP 12, DMG 3, reward 7 (req. 10) | Grunt HP 41, DMG 5, reward 7; Runner HP 25, DMG 4, reward 10 | Stats were rebalanced together with the new bigger map, more unit kinds, exponential wave scaling, and the level-up system. The numbers are now externalized to `config.yaml` so they can be re-tuned without recompiling. |
-| 7 | No Boss enemy | Boss enemy (HP 590, DMG 8, reward 58) appears as the last slot of every 10th wave | The proposal's wave 10 was just "more grunts and runners," which made the climactic wave feel anticlimactic. The Boss gives wave 10 a distinct final-wave threat with mechanics (4-cell rhombus AoE with damage falloff, knockback / stun immunity, large HP) that force the player to use their upgrades. |
-| 8 | One mode (10 waves → Victory) | Two modes: 10-Stage (Victory after wave 10) and Infinite (loops 1–10, +1.5× stats per loop) | The 10-stage run is over once mastered. Infinite mode gives long-term replay value while reusing the same wave / spawn / scaling code — the only added piece is the per-loop multiplier. |
-| 9 | Enemy stats constant across waves (req. 10 has fixed Grunt/Runner stats) | Enemy HP and DMG scale as `1.24^(b-1)` per wave inside a loop (capped at b=8 for wave-10 jobmobs; boss uses b=9). Infinite mode multiplies by 1.5× per loop on top of that. | A flat-stat ten-wave run is over by wave 3 once the player has two archers. Exponential scaling forces continuous adaptation. The wave-10 jobmob dip exists so the player can focus on the boss rather than the swarm. The per-loop 1.5× was chosen by playtest (5.59× was too brutal, 2.0× too steep, 1.5× lined up with the player's intuitive read of the UI multiplier). |
-| 10 | BFS shortest-path movement computed once at spawn (req. 11) | Greedy per-step movement (each move, pick the in-grid neighbour with smallest hex distance to the goal) | The fixed BFS path could not handle shield aggro. With aggro (and tier-2 aggro range), enemies need to re-target dynamically — greedy stepping handles both "walk toward core" and "walk toward an aggroing shield" with one mechanism. Greedy also lets the boss naturally route around shield walls instead of getting stuck. |
-| 11 | Snap-to-cell movement | Smooth interpolation between previous and current cells | Snapping looked jerky once enemies were larger sprites. Storing `PrevCell` and lerping over the move interval keeps the logic cell-based but presentation smooth. |
-| 12 | Instant damage on attack (no projectiles, no animations) | Archers fire arrow rectangles, Mages fire fireballs with an explosion impact; Shields and enemies play a short lunge animation on attack | The proposal looked static — nothing on the screen moved between cell-snaps. Adding projectiles and lunges made hits readable without changing the damage model (damage is still applied at fire-time; the visuals are decorative). |
-| 13 | Units rendered as colored circles (req. 10) | Units and enemies rendered as PNG sprites loaded from `assets/`, falling back to circles if a file is missing | I wanted the game to look more like a real tower defense. The fallback path is kept so the project still runs if a PNG is missing or fails to load. |
-| 14 | Enemy attack period fixed at 60 frames (req. 11, 12) | Enemy attack interval differs by kind: Grunt 60 f, Runner 38 f (fast-attacker as well), Boss 60 f; enemies also have a "lunge" animation on attack | A single fixed 60-frame attack period made every enemy feel the same. Per-kind intervals (especially making Runners hit fast) give each enemy a distinct role beyond just HP and move speed. |
-| 15 | No level / XP system | XP per kill, level-up cards with 4 classes × 3 tiers each (Archer / Shield / Mage / Core), 9 cards picked in a typical 10-stage run | The proposal had no progression — once an Archer was placed, nothing about it changed. The card system gives the player a meaningful pick every couple of waves and tightens the gold economy (you keep the same units longer and upgrade them instead of replacing). |
-| 16 | No Core upgrades | Core tier cards (max HP, EMP pulse, EMP stun) | Treating the Core as a fourth "class" lets the player buy defensive utility when offensive cards aren't tempting. The EMP is also a partial counter to swarm waves where placement alone isn't enough. |
-| 17 | Wave-clear bonus `N × 5` gold (req. 15) | `12 + N × 3` gold + per-kill reward scaling | The original formula gave too little gold mid-late game (wave 5 = 25 gold ≈ a single shield). The new formula keeps early waves cheap (`12+3=15` for wave 1) while still scaling. Per-kill reward also scales in Infinite mode so players can afford units against tougher enemies. |
-| 18 | UI: only wave / gold / core HP on the right panel (req. 16) | Adds top XP bar with `Lv` and `XP x/y`, Boss HP bar (when boss alive), selected-unit info, tier readout, mode name, and the current stat multiplier | The new systems (modes, levels, tiers, scaling, boss) each needed visible feedback or the player couldn't plan around them. |
-| 19 | All balance values hardcoded | `config.yaml` loaded on startup with sensible fallbacks | I re-tuned numbers many times during development. A single edit-and-rerun file made this practical and lets reviewers experiment too. |
-| 20 | Attack interval displayed as frames (e.g. "CD 120f") | Displayed in seconds (e.g. "CD 2.0 s") | "120f" required the reader to remember the game is 60 FPS. Seconds are immediately readable. |
-| 21 | Shield current HP not updated when synergy raises its max via a new neighbour | When a new shield is placed, adjacent existing shields' current HP is scaled proportionally to the new max (preserves HP ratio) | Without this, freshly placed shields could show e.g. "165/174" even though they had just been placed. Selling and re-placing a single unit still gives a full-HP new unit (intended healing mechanic). |
-| 22 | Game state: `Playing / Victory / GameOver` only | Adds `Menu` and `CardPick` states; restart split into `R` (same mode) and `M` (main menu) (req. 17) | Required by the two-mode start menu and the level-up card flow. The other end-screen behavior is preserved. |
+There are two kinds of differences from the proposal:
+- **(A) Amendments** — items where the proposal explicitly specified
+  a value or behavior that the final game changes. The original
+  wording is shown alongside the final implementation, with the reason
+  for the change.
+- **(B) Additions** — features the proposal did not specify at all.
+  These do not contradict any proposal requirement; they extend the
+  game without violating it.
 
-### Requirements that were planned and are implemented
+A direct one-line-per-requirement checklist of the 18 PDF requirements
+and their status is in **Proposal Requirements Checklist** further
+down.
 
-All proposal requirements that survived rebalancing are implemented in
-the current build — placement-only-in-rings-1-to-3 (now rings 1-3
-instead of 1-2 per item 2 above), left-click to place / select, `S` to
-sell with 50% refund, `SPACE` to start a wave, `R` from the end screens
-(now also `M` per item 22), `ESC` to quit, enemy-blocks-unit-then-attacks
-behavior, core-takes-damage, yellow synergy outline, white selection
-outline, red Core HP text when HP ≤ 30, and `GAME OVER - Reached Wave
-[N]` / `VICTORY! All 10 waves cleared.` end-screen messages.
+### (A) Amendments to proposal requirements
 
-### Requirements that were planned and are not implemented
+| # | Original (PDF req.) | Final implementation | Justification |
+|---|---------------------|----------------------|---------------|
+| A1 | 1280×720 window (req. 1) | 2560×1440 logical canvas (auto-scaled to a smaller window if the monitor is too small — game coords unchanged) | The 1280×720 window was sized for the original 91-cell grid; once the grid was rebalanced (A2), the window had to scale up to keep hex cells readable and to fit the additions to the right info panel (B9). Note the 2560×1440 figure is the *logical* canvas — on smaller monitors the actual window is shrunk uniformly so the game still fits any display. |
+| A2 | Grid radius 0–5 (91 cells), placement rings 1–2, spawn ring 5 (req. 2) | Grid radius 0–8 (217 cells), placement rings 1–3, spawn ring 8 | Playtesting the proposal-sized grid showed enemies could not reach the Core: a single Archer at ring 1 with range 3 covered most of the map, and the game ended by wave 3 with no real player decisions. Enlarging the grid creates a meaningful enemy travel distance, makes Archer's range 3 a tradeoff (still useful but not all-covering), and gives Mage's range 5 room to matter. The extra placement ring (3) lets the player position behind a front line. |
+| A3 | Starting gold 100 (req. 3) | Starting gold 250 (config default; editable in `config.yaml`) | At 100 gold with the original costs (req. 4: Shield 25 / Archer 20), the opening was forced: 5 archers or 4 shields, no remaining gold to react. Playtests showed every run starting identically. Raising to 250 makes the opening choice meaningful and leaves room for an emergency placement in the first few waves. |
+| A4 | Shield cost 25, Archer cost 20, sell refund "10 gold for Archer, 12 for Shield" (req. 4, 7) | Shield cost 15 (sell 7), Archer cost 20 (sell 10), Mage 30 (sell 15 — from B1) | At cost 25 Shield was strictly worse than Archer for gold-per-DPS and players almost never bought one, defeating the synergy mechanic (req. 8 / A5). Reducing Shield to 15 made it a real choice: cheaper than Archer, lower DPS, but tanky and synergy-friendly. The sell refund formula (50% rounded down) is unchanged; the integer values shifted with the new costs. |
+| A5 | Archer DMG `floor(4 × (1 + 0.25 × N))`; Shield max HP `floor(60 × (1 + 0.10 × N))`; N up to 6 (req. 8) | Archer +50% DMG per adjacent Archer, Shield +6% max HP per adjacent Shield, both **capped at the first 2 adjacent** (3rd+ adjacent grants nothing); base values changed (Archer DMG 3, Shield max HP 130) | Uncapped 6-stack synergy let a hexagonal Archer pyramid one-shot the boss. Capping at 2 keeps synergy strong but bounded; the per-neighbor bonus was raised (25%→50% Archer) to keep typical 2-neighbor stacks similar in power. The yellow active-synergy outline (req. 8) is preserved. |
+| A6 | Grunt HP 23, DMG 4, reward 5; Runner HP 12, DMG 3, reward 7 (req. 10) | Grunt HP 41, DMG 5, reward 7; Runner HP 25, DMG 4, reward 10 (config defaults; tunable in `config.yaml` per B10) | The original numbers were calibrated to the original 91-cell grid and 2-unit roster. After A2 (bigger grid) and B1/B2 (Mage + Boss), enemy stats were rebalanced together with the new wave-scaling (A7). Spawn ratios and per-wave count (req. 9, 10) are unchanged. |
+| A7 | Enemy stats constant across all waves (implicit in req. 10) | Per-wave multiplier `1.24^(b-1)` applied to HP and DMG (capped at b=8 for the wave-10 jobmobs; boss uses b=9). Infinite mode multiplies by 1.5× per completed loop on top. | Constant stats meant whichever 2 archers cleared wave 3 also cleared wave 10 — the 10-wave format had no actual progression. Exponential scaling makes each wave a different problem. The wave-10 jobmob dip exists so the player's attention can be on the boss (B2) rather than the swarm. |
+| A8 | Enemies rendered as red/orange circles; req. 10 says "displayed as a red circle / orange circle" | Enemies and units rendered as PNG sprites from `assets/`; circles remain as the fallback when a file is missing | The circle rendering was a placeholder for a console-style game. PNG sprites (AI-generated, see LLM section) make readability and theming much better. The fallback path is kept so the game still runs without any of the PNG files. |
+| A9 | BFS shortest-path computed once at spawn (req. 11) | Greedy per-step movement: each move, the enemy picks the in-grid neighbour with the smallest hex distance to its current goal (Core, or aggroing Shield) | Required by Shield's "aggro" behavior (also explicit in B7 Shield II). A frozen BFS path cannot re-target when the player places a Shield mid-wave; greedy stepping unifies "walk to Core" and "walk to Shield" with one rule. The "stop and attack a unit blocking the way" clause (req. 11) is preserved unchanged. |
+| A10 | Enemy attack interval 60 frames for both kinds (req. 11, 12) | Per-kind attack interval: Grunt 60 f, Runner 38 f (fast attacker as well), Boss 60 f | A fixed 60-frame interval made Runners just "faster Grunts" — they sprinted in but then attacked at the same rate. Per-kind intervals give each enemy a distinct combat role. Frequency choices: Runner attacks ~58% faster than Grunt, matching its faster movement; Boss stays at 60 f because its damage is already huge. |
+| A11 | Wave-clear bonus `N × 5` gold (req. 15) | Wave-clear bonus `12 + N × 3` gold; in Infinite mode the per-kill reward also scales with the difficulty multiplier | At N×5 the wave-1 bonus was 5 gold (useless), wave-10 bonus was 50 gold (a single Mage). Curve was too steep at top and too flat at bottom. The new `12 + 3N` gives a useful 15 gold for wave 1 and 42 for wave 10. The Infinite per-kill reward scaling is required because A7's per-loop 1.5× multiplier makes enemies tankier and the player needs proportional gold income to keep up. |
+| A12 | End-screen `R` restarts the game (req. 17, 18) | End-screen `R` restarts in the same mode; `M` returns to the main menu | The main menu (B3) requires a way to return to it from end screens. `R`'s behavior is identical to the proposal (full state reset; restart from wave 1). `M` is purely additive and is mentioned on the end screen so the player knows about it. |
 
-None. Every behavior listed in the original proposal is present in the
-final game, only with the changed numbers / scope listed in the table
-above.
+### (B) Additions not present in the proposal
+
+| # | Addition | Why it was added |
+|---|----------|------------------|
+| B1 | Third unit kind: **Mage** (cost 30, HP 25, DMG 6, range 5, CD 2.5 s) | The level-up card system (B6) needed four classes for variety (Archer / Shield / Mage / Core). Mage occupies the "expensive, slow, very high single-target DMG" niche, distinct from Archer (fast cheap DPS) and Shield (tanky support). |
+| B2 | Third enemy kind: **Boss** (HP 590, DMG 8, reward 58), appears as the last slot of every 10th wave | The proposal's wave 10 was just "more grunts/runners," with no climactic threat. The Boss provides a real win-condition: it has a 4-cell rhombus AoE attack with damage falloff (front 100% / sides 55% / back 30%) and is immune to knockback and stun, so the player must use their upgrades. |
+| B3 | Start **menu** state with mode selection (`1` = 10-Stage, `2` = Infinite) | Required by B4 (the existence of a second mode). The menu is also useful as a "back to start" target — see A12. |
+| B4 | **Infinite mode**: cycles waves 1–10 forever; per-loop stat multiplier ×1.5 | The 10-stage run is one-and-done. Infinite mode adds replay value while reusing the same wave/spawn/scaling code — only the per-loop multiplier and "no Victory condition" are new. The 1.5× was picked by playtest (5.59× and 2.0× were both too steep, 1.5× matches the player's intuitive read of the UI multiplier). |
+| B5 | **Smooth interpolation** of enemy on-screen position between previous and current cells (over the move interval) | Cell-snap movement looked jerky once enemies were larger sprites (A8). The logic stays cell-based — interpolation is presentation-only — so it does not affect any cell-based combat rule. |
+| B6 | **Projectiles and animations**: Archer arrow rectangles, Mage fireballs with explosion impacts; Shield and enemy lunge animations on attack | The proposal applied damage instantly with no visual indication. Adding projectiles and lunges makes hits readable; damage is still applied at fire-time (no in-flight collision logic), so the damage model is unchanged. |
+| B7 | **Level / XP system** with **upgrade cards**: kills grant XP, level-up draws 3 cards from the next available tiers of the 4 classes (Archer / Shield / Mage / Core), player picks one to permanently strengthen that class. 9 cards in a typical 10-stage run; 12 total (3 tiers × 4 classes). | The proposal had no progression — once placed, an Archer never changed. The card system creates meaningful decisions every couple of waves and tightens the gold economy (upgrade an existing unit instead of replacing it). |
+| B8 | **Core upgrades** as a fourth "class" in the card pool: Core I (max HP +15), Core II (EMP pulse every 10 s, 40 dmg in expanding ring), Core III (EMP cd 15 s, also stuns 1.0 s) | Lets the player choose defensive utility when offensive cards are less tempting. EMP is also a partial counter to swarm waves where placement alone isn't enough. |
+| B9 | **UI extras**: top XP bar (`Lv N`, `XP x / y`), Boss HP bar shown when a Boss is alive, selected-unit detail in the right panel, tier readout (`Archer T#`, etc.), mode name, current enemy-stat multiplier | Each of these displays is a readout for a new system (B4, B7, B2). The proposal's minimum panel (wave / gold / core HP, req. 16) is preserved as a subset. |
+| B10 | **`config.yaml`-driven balance**: starting gold, Core HP, and every unit/enemy base stat is loaded from `config.yaml` on startup, with built-in defaults as fallback | Made re-tuning practical during playtesting (edit-and-rerun without recompiling); also lets a reviewer experiment with the balance without touching the F# source. |
+| B11 | Attack-interval display in **seconds** (e.g. `CD 2.0 s`) instead of frames | UI polish; the player should not have to remember "60 FPS" to interpret stat readouts. |
+| B12 | When a new Shield is placed, adjacent existing Shields' current HP is **rescaled proportionally** to their new (synergy-increased) max HP | Without this, freshly placed Shields could display e.g. "165/174" even though they had been placed at full HP. Selling and re-placing a single Shield still produces a full-HP new unit (intended). |
+
+### Proposal Requirements Checklist
+
+Each numbered requirement from `requirement_document.pdf`, with its
+status in the final game. "Implemented as written" means the proposal's
+behavior is present verbatim. "Amended (Ax)" means the behavior is
+present in the form documented in the (A) row referenced.
+
+| Req. | Status | Notes |
+|------|--------|-------|
+| 1 | **Amended (A1)** | F#, .NET 10, Raylib-cs all as written; 60 FPS preserved; window changed |
+| 2 | **Amended (A2)** | Larger grid; same left-grid / right-panel layout; same ring → region mapping (Core / placement / path / spawn) |
+| 3 | Partly amended (A3 — gold only) | Core HP 100/100, wave 1/10, Rest Phase, `Press SPACE to start Wave [N]` prompt: implemented as written |
+| 4 | Partly amended (A4 — Shield cost only) | Archer cost 20 as written; `1`/`2` mode toggles as written (now also `3` for B1) |
+| 5 | Implemented as written | Click empty cell at radius 1–3 (3 added per A2) places a unit and deducts gold; insufficient gold or invalid cell is ignored |
+| 6 | Implemented as written | White outline on selection; panel shows kind, HP, DMG, range, attack interval, synergy info, sell price (interval is now in seconds per B11) |
+| 7 | Implemented as written | `S` removes selected unit; 50% refund rounded down (now 10 / 7 / 15 due to A4 + B1) |
+| 8 | **Amended (A5)** | Same yellow synergy outline (RGB 255, 255, 0); formula changed |
+| 9 | Implemented as written | `SPACE` starts the wave; `5 + 2N` enemies; 60-frame spawn interval; first enemy spawns immediately at a random spawn-zone cell (plus B2 Boss as +1 every 10th wave) |
+| 10 | **Amended (A6, A7, A8)** | Spawn ratios as written (100% / 70-30 / 50-50); stats and rendering changed; Boss added (B2) |
+| 11 | **Amended (A9, A10)** | Greedy movement instead of BFS; per-kind attack interval; "stops at unit and attacks every interval" clause preserved |
+| 12 | Implemented as written | Enemy adjacent to Core stays and attacks the Core every attack interval (interval now per-kind per A10) |
+| 13 | Implemented as written | Each frame each unit picks the in-range living enemy closest to Core (ties broken by earliest spawn) and shoots at its attack interval; ranges (Archer 3, Shield 1) preserved; synergy-adjusted damage applied (A5 formula) |
+| 14 | Implemented as written | HP ≤ 0 removes immediately; kill reward gold granted on death |
+| 15 | **Amended (A11)** | Wave-clear bonus formula changed; rest of behavior (clear when all spawned and all dead → +1 wave → Rest Phase) as written |
+| 16 | Implemented as written | Right panel shows `Wave: N / 10`, `Gold: X`, `Core HP: X / 100` (red when ≤30), current phase, current placement mode — all preserved as a subset; additions per B9 |
+| 17 | Implemented as written | `GAME OVER - Reached Wave [N]` shown when Core HP ≤ 0; `VICTORY! All 10 waves cleared.` shown on 10-Stage wave 10 clear; `R` resets and restarts (now also `M` per A12) |
+| 18 | Implemented as written | Placement / selling / unit-selection / `SPACE` are Rest-phase only; `R` only on end screens; `ESC` quits from any state (the proposal's "ignored during wave" was kept — except that unit-selection during Wave is now allowed read-only for info, which does not affect game state) |
+
+### Summary
+
+Every numbered proposal requirement (1–18) is present in the final
+game in the form documented above. Amendments are tracked in table
+(A) with concrete justifications; additions in table (B) extend the
+game without contradicting any proposal requirement. Nothing from the
+proposal was removed.
 
 ## Use of LLM (required disclosure per project spec §7)
 

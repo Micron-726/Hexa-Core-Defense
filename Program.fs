@@ -4,12 +4,20 @@ open System
 open Raylib_cs
 
 // ---------- Window / layout constants ----------
+// The game always draws into a 2560x1440 *logical* canvas (so all game
+// coordinates stay constant). At startup we measure the monitor and, if
+// 2560x1440 doesn't fit, we shrink the actual on-screen window and use a
+// RenderTexture to scale the logical canvas down to it.
 let screenWidth = 2560
 let screenHeight = 1440
 let gridCenterX = 880.0f
 let gridCenterY = 720.0f
 let hexSize = 48.0f      // outer (circumscribed) radius, flat-top
 let gridRadius = 8       // rings 0..8 inclusive => 217 cells
+
+// Filled in at startup once the monitor size is known.
+let mutable actualWindowWidth = screenWidth
+let mutable actualWindowHeight = screenHeight
 
 // ---------- Balance config (loaded from config.yaml on startup) ----------
 type BalanceConfig = {
@@ -756,6 +764,32 @@ let main _argv =
     Raylib.InitWindow(screenWidth, screenHeight, "Hexa Core Defense")
     Raylib.SetTargetFPS(60)
 
+    // If the monitor can't fit a 2560x1440 window (most laptops, including
+    // 13"-14" MacBooks at default scaling), shrink the actual window to fit
+    // while keeping a 16:9 aspect so the letterbox stays invisible. The game
+    // continues to render at 2560x1440 into a RenderTexture; that texture is
+    // then blitted to the actual window size each frame.
+    let monIdx = Raylib.GetCurrentMonitor()
+    let monW = Raylib.GetMonitorWidth(monIdx)
+    let monH = Raylib.GetMonitorHeight(monIdx)
+    if monW > 0 && monH > 0 then
+        let availW = float32 monW * 0.92f
+        let availH = float32 monH * 0.88f   // leave room for menu bar / dock
+        let sx = availW / float32 screenWidth
+        let sy = availH / float32 screenHeight
+        let s = min 1.0f (min sx sy)
+        if s < 1.0f then
+            actualWindowWidth <- int (float32 screenWidth * s)
+            actualWindowHeight <- int (float32 screenHeight * s)
+            Raylib.SetWindowSize(actualWindowWidth, actualWindowHeight)
+            Raylib.SetWindowPosition(
+                max 0 ((monW - actualWindowWidth) / 2),
+                max 40 ((monH - actualWindowHeight) / 2))
+            printfn "[window] monitor %dx%d -> window %dx%d (scale %.2f)"
+                monW monH actualWindowWidth actualWindowHeight s
+
+    let renderTarget = Raylib.LoadRenderTexture(screenWidth, screenHeight)
+
     // Load textures after InitWindow (Raylib requires a live GL context).
     // Try a few paths so it works whether `dotnet run` runs from the project
     // dir or from bin/Debug/net10.0.
@@ -987,7 +1021,14 @@ let main _argv =
         enemies.Add(e)
 
     while not (CBool.op_Implicit (Raylib.WindowShouldClose())) do
-        let mousePos = Raylib.GetMousePosition()
+        // Mouse in window pixels -> map back to the logical 2560x1440 space.
+        let rawMouse = Raylib.GetMousePosition()
+        let mouseScaleX = float32 screenWidth / float32 actualWindowWidth
+        let mouseScaleY = float32 screenHeight / float32 actualWindowHeight
+        let mousePos =
+            System.Numerics.Vector2(
+                rawMouse.X * mouseScaleX,
+                rawMouse.Y * mouseScaleY)
         let hovered = pixelToHex mousePos.X mousePos.Y
         let hoveredOpt =
             if Set.contains hovered gridSet then Some hovered else None
@@ -1409,7 +1450,8 @@ let main _argv =
                     waveNumber <- waveNumber + 1
                     phase <- Rest
 
-        Raylib.BeginDrawing()
+        // Draw into the 2560x1440 logical canvas.
+        Raylib.BeginTextureMode(renderTarget)
 
         match gameState with
         | Menu ->
@@ -1741,6 +1783,21 @@ let main _argv =
                 Raylib.DrawText(m2, centerX - w2 / 2, screenHeight / 2 + 30, 48, Color.RayWhite)
             | _ -> ()
 
+        Raylib.EndTextureMode()
+
+        // Blit the logical canvas to the actual window, scaled to fit.
+        // The src rect uses a negative height to flip the Y-axis — Raylib
+        // RenderTextures are bottom-up in OpenGL, so a positive height would
+        // draw the scene upside down.
+        Raylib.BeginDrawing()
+        Raylib.ClearBackground(Color.Black)
+        let src = Rectangle(0.0f, 0.0f, float32 screenWidth, -float32 screenHeight)
+        let dst =
+            Rectangle(0.0f, 0.0f,
+                      float32 actualWindowWidth,
+                      float32 actualWindowHeight)
+        Raylib.DrawTexturePro(renderTarget.Texture, src, dst,
+                              System.Numerics.Vector2.Zero, 0.0f, Color.White)
         Raylib.EndDrawing()
         frame <- frame + 1
 
@@ -1750,5 +1807,6 @@ let main _argv =
     if hasGruntTexture  then Raylib.UnloadTexture(gruntTexture)
     if hasRunnerTexture then Raylib.UnloadTexture(runnerTexture)
     if hasBossTexture   then Raylib.UnloadTexture(bossTexture)
+    Raylib.UnloadRenderTexture(renderTarget)
     Raylib.CloseWindow()
     0
